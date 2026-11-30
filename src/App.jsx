@@ -1311,19 +1311,26 @@ const generatePDF = (facture, client, impayees = [], soldeClient = 0, soldeDetai
     </div>
   ` : "";
 
+  // Montant TTC réellement dû pour une facture (reste à payer si acompte(s), sinon total TTC complet —
+  // TVA, consignes et transport inclus, via totalFact()). Les lignes ci-dessous n'affichaient
+  // auparavant qu'un sous-total HT + consignes, sans la TVA : corrigé pour cohérence avec le
+  // "TOTAL À PAYER" affiché plus haut sur chaque facture.
+  const resteDuFacture = (f) => (f.paiements && f.paiements.length) ? resteFact(f) : totalFact(f.lignes, f.tva_pct).total;
+
   const impayeesHTML = impayees.length > 0 ? `
     <div class="impayees">
       <p class="impayees-title">Factures impayées</p>
-      ${impayees.map(f => {
-        const ft = (f.paiements && f.paiements.length) ? resteFact(f) : (f.lignes||[]).reduce((s,l) => s + l.qte*(l.pu+(l.consigne||0)), 0);
-        return `<div style="display:flex;justify-content:space-between;color:#555">
+      ${impayees.map(f => `<div style="display:flex;justify-content:space-between;color:#555">
           <span>${f.numero}</span>
-          <span>${fmtEur(ft)}</span>
-        </div>`;
-      }).join("")}
+          <span>${fmtEur(resteDuFacture(f))}</span>
+        </div>`).join("")}
+      <div style="display:flex;justify-content:space-between;color:#555">
+        <span>${facture.numero} (cette facture)</span>
+        <span>${fmtEur(resteDuFact)}</span>
+      </div>
       <div style="border-top:1px solid #EAEAEA;margin-top:6px;padding-top:6px;display:flex;justify-content:space-between;font-weight:600;color:#111">
         <span>Total dû</span>
-        <span>${fmtEur(impayees.reduce((s,f) => s + (f.lignes||[]).reduce((ss,l) => ss + l.qte*(l.pu+(l.consigne||0)), 0), 0))}</span>
+        <span>${fmtEur(impayees.reduce((s,f) => s + resteDuFacture(f), 0) + resteDuFact)}</span>
       </div>
     </div>
   ` : "";
